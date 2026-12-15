@@ -1,4 +1,5 @@
 # Criação de Dashboard com Streamlit
+from plotly.graph_objs import Figure
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -281,22 +282,22 @@ if arquivo is not None:
 
     col3.metric(
         "porcent maq defeituosas",
-        f"{df_defeituosa["maquina"].nunique() / df["maquina"].nunique() * 100:.1f} %"
+        f'{df_defeituosa["maquina"].nunique() / df["maquina"].nunique() * 100:.1f} %'
     )
 
     col4.metric(
         "temp media",
-        f"{df["temperatura_c"].sum() / df["maquina"].nunique():.1f} ºC"
+        f'{df["temperatura_c"].sum() / df["maquina"].nunique():.1f} ºC'
     )
 
     col5.metric(
         "corrente media",
-        f"{df["corrente_a"].sum() / df["maquina"].nunique():.1f} A"
+        f'{df["corrente_a"].sum() / df["maquina"].nunique():.1f} A'
     )
 
     col6.metric(
         "vibracao media",
-        f"{df["vibracao_mm_s"].sum() / df["maquina"].nunique():.1f} mm/s"
+        f'{df["vibracao_mm_s"].sum() / df["maquina"].nunique():.1f} mm/s'
     )
 
     st.divider()
@@ -312,7 +313,13 @@ if arquivo is not None:
         as_index=False
     )["producao_unidades"].sum()
 
-    fig_barras = px.bar(
+    maquinas_status = (
+        df.groupby(["turno", "status"], as_index=False)["maquina"]
+        .nunique()
+        .rename(columns={"maquina": "qtd_maquinas"})
+    )
+
+    fig_barras: Figure = px.bar(
         vendas,
         x="turno",
         y="producao_unidades",
@@ -320,7 +327,7 @@ if arquivo is not None:
         text_auto=True,
         color_discrete_sequence=cores,
         template="plotly_white",
-        title=f"Producao de unidades por turno"
+        title="Producao de unidades por turno"
     )
 
     fig_barras.update_layout(
@@ -328,6 +335,29 @@ if arquivo is not None:
         plot_bgcolor="#FFFFFF",
         font_color="#31333F"
     )
+
+    fig_barras_agrupadas = px.bar(
+    maquinas_status,
+    x="turno",
+    y="qtd_maquinas",
+    color="status",           # Separa as cores por status
+    barmode="group",          # Coloca as barras lado a lado (agrupadas) em vez de empilhadas
+    text_auto=True,
+    color_discrete_sequence=cores,
+    template="plotly_white",
+    title="Quantidade de máquinas por turno e status",
+    labels={
+        "turno": "Turno",
+        "qtd_maquinas": "Quantidade de Máquinas",
+        "status": "Status"
+    }
+    )
+
+#    fig_barras_agrupadas.update_layout(
+#        paper_bgcolor="#FFFFFF",
+#        plot_bgcolor="#FFFFFF",
+#        font_color="#31333F"
+#    )
 
     # =====================================
     # GRÁFICO DE SETORES
@@ -358,9 +388,43 @@ if arquivo is not None:
         font_color="#31333F"
     )
 
+    fig_dispersao = px.scatter(
+        df,
+        x="temperatura_c",                # Nome exato da coluna no seu df
+        y="vibracao_mm_s",                # Nome exato da coluna no seu df
+        color="status",
+        hover_name="maquina",
+        hover_data=["turno"],
+        color_discrete_sequence=cores,
+        template="plotly_white",
+        title="Relação entre vibração e temperatura por status",
+        labels={
+            "temperatura_c": "Temperatura (°C)",
+            "vibracao_mm_s": "Vibração (mm/s)",
+            "status": "Status"
+        }
+    )
+
+    fig_dispersao2= px.scatter(
+        df,
+        x="temperatura_c",                # Nome exato da coluna no seu df
+        y="vibracao_mm_s",                # Nome exato da coluna no seu df
+        color="status",
+        hover_name="maquina",
+        hover_data=["turno"],
+        color_discrete_sequence=cores,
+        template="plotly_white",
+        title="Relação entre vibração e temperatura por clusters",
+        labels={
+            "temperatura_c": "Temperatura (°C)",
+            "vibracao_mm_s": "Vibração (mm/s)",
+            "status": "Status"
+        }
+    )
+
     # Exibir gráficos lado a lado
 
-    col1, col2 = st.columns(2)
+    col1, col2, col3 = st.columns(3)
 
     col1.plotly_chart(
         fig_setor,
@@ -369,6 +433,23 @@ if arquivo is not None:
 
     col2.plotly_chart(
         fig_barras,
+        theme=None
+    )
+
+    col3.plotly_chart(
+        fig_barras_agrupadas,
+        theme=None
+    )
+
+    col4, col5 = st.columns(2)
+
+    col4.plotly_chart(
+        fig_dispersao,
+        theme=None
+    )
+
+    col5.plotly_chart(
+        fig_dispersao2,
         theme=None
     )
 
@@ -387,7 +468,7 @@ if arquivo is not None:
 
     # Selecionar atributos
 
-    X = df[["corrente_a", "producao_unidades"]]
+    X = df[["corrente_a", "producao_unidades", "vibracao_mm_s" , "temperatura_c" ]]
 
     # Normalizar os dados
 
